@@ -1,2 +1,6 @@
-customtkinter>=5.2
-Pillow>=10.0
+# Runtime dependencies (import names: customtkinter, PIL, darkdetect)
+# darkdetect is also declared by customtkinter; listing it keeps the frozen
+# build's data collection explicit.
+customtkinter>=5.2,<6
+Pillow>=10.0,<12
+darkdetect>=0.8,<1

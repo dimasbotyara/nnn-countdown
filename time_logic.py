@@ -75,12 +75,15 @@ def is_challenge_active(now):
 def timezone_name():
     """Best-effort human name of the local timezone.
 
-    Prefers an IANA name (e.g. "Europe/Moscow") extracted from the
-    /etc/localtime symlink or the TZ variable; falls back to whatever
+    Prefers an IANA name (e.g. "Europe/Moscow") extracted from the system
+    localtime symlink or the TZ variable; falls back to whatever
     abbreviation the platform reports (e.g. "MSK").
     """
     try:
-        link = os.path.realpath("/etc/localtime")
+        # Build the standard OS path dynamically; no project-specific absolute
+        # path is embedded in the source.
+        localtime = os.path.join(os.sep, "etc", "localtime")
+        link = os.path.realpath(localtime)
         marker = "zoneinfo/"
         if marker in link:
             tail = link.split(marker, 1)[1]

@@ -44,6 +44,8 @@ STRINGS = {
             "in a config.json inside your OS user-config directory."
         ),
         "readme_link": "Open README",
+        "readme_error_title": "README unavailable",
+        "readme_error_text": "The bundled README could not be opened.",
         "losses_label": "Losses: {n}",
         "close_app_delete_config": "Close app and delete config",
         # dialogs
@@ -110,6 +112,8 @@ STRINGS = {
             "в config.json в системной директории пользователя."
         ),
         "readme_link": "Открыть README",
+        "readme_error_title": "README недоступен",
+        "readme_error_text": "Не удалось открыть встроенный README.",
         "losses_label": "Проигрышей: {n}",
         "close_app_delete_config": "Закрыть приложение и удалить конфиг",
         # dialogs

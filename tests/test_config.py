@@ -4,9 +4,11 @@ import os
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 import config  # noqa: E402
 
@@ -87,6 +89,64 @@ class TestConfig(unittest.TestCase):
         config.save_config(dict(config.DEFAULTS, hacker="yes"))
         loaded, _ = config.load_config()
         self.assertNotIn("hacker", loaded)
+
+
+class TestConfigDirectory(unittest.TestCase):
+    def _config_dir_for(self, platform, **extra_env):
+        with tempfile.TemporaryDirectory() as tmp_home:
+            home = os.path.abspath(tmp_home)
+            env = {
+                "HOME": home,
+                "USERPROFILE": home,
+                "XDG_CONFIG_HOME": "",
+                "APPDATA": "",
+            }
+            env.update(extra_env)
+            with mock.patch.dict(config.os.environ, env, clear=True), \
+                    mock.patch.object(config.sys, "platform", platform):
+                return Path(config.config_dir()).resolve(), Path(home)
+
+    def test_linux_uses_xdg_config_home(self):
+        with tempfile.TemporaryDirectory() as tmp_home:
+            xdg = os.path.join(os.path.abspath(tmp_home), "xdg")
+            path, _ = self._config_dir_for("linux", XDG_CONFIG_HOME=xdg)
+            self.assertEqual(path, (Path(xdg) / config.APP_DIR_NAME).resolve())
+
+    def test_macos_uses_application_support(self):
+        path, home = self._config_dir_for("darwin")
+        self.assertEqual(
+            path,
+            (home / "Library" / "Application Support" / config.APP_DIR_NAME).resolve(),
+        )
+
+    def test_windows_uses_appdata(self):
+        with tempfile.TemporaryDirectory() as tmp_home:
+            appdata = os.path.join(
+                os.path.abspath(tmp_home), "AppData", "Roaming"
+            )
+            path, _ = self._config_dir_for("win32", APPDATA=appdata)
+            self.assertEqual(path, (Path(appdata) / config.APP_DIR_NAME).resolve())
+
+    def test_relative_environment_paths_are_ignored(self):
+        linux_path, home = self._config_dir_for(
+            "linux", XDG_CONFIG_HOME="relative-config"
+        )
+        self.assertEqual(
+            linux_path, (home / ".config" / config.APP_DIR_NAME).resolve()
+        )
+        windows_path, home = self._config_dir_for(
+            "win32", APPDATA="relative-appdata"
+        )
+        self.assertEqual(
+            windows_path,
+            (home / "AppData" / "Roaming" / config.APP_DIR_NAME).resolve(),
+        )
+
+    def test_config_directory_is_never_the_project_root(self):
+        for platform in ("linux", "darwin", "win32"):
+            path, _ = self._config_dir_for(platform)
+            self.assertNotEqual(path, ROOT)
+            self.assertNotIn(ROOT, path.parents)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,9 @@ Config file lives in the user's system config directory:
   macOS:   ~/Library/Application Support/nnn-countdown/config.json
   Windows: %APPDATA%\\nnn-countdown\\config.json
 
-The path resolution is done manually (no platformdirs dependency).
+The path resolution is done manually (no platformdirs dependency). Relative
+values of XDG_CONFIG_HOME / APPDATA are ignored so a config can never be
+written into the current project directory by accident.
 """
 import json
 import os
@@ -29,20 +31,28 @@ DEFAULTS = {
 _GEOMETRY_RE = re.compile(r"^\d{2,5}x\d{2,5}([+-]\d{1,5}){0,2}$")
 
 
+def _env_base(variable, fallback):
+    """Use an OS config directory only when it is an absolute path."""
+    value = os.environ.get(variable, "")
+    return value if value and os.path.isabs(value) else fallback
+
+
 def config_dir():
-    """Directory that holds config.json on the current OS."""
+    """Directory that holds config.json on the current OS.
+
+    Never resolves relative to the current working directory: settings must
+    live in the user's OS config folder even when the app is launched from a
+    source checkout or from an extracted PyInstaller bundle.
+    """
+    home = os.path.abspath(os.path.expanduser("~"))
     if sys.platform.startswith("win"):
-        base = os.environ.get("APPDATA") or os.path.join(
-            os.path.expanduser("~"), "AppData", "Roaming"
+        base = _env_base(
+            "APPDATA", os.path.join(home, "AppData", "Roaming")
         )
     elif sys.platform == "darwin":
-        base = os.path.join(
-            os.path.expanduser("~"), "Library", "Application Support"
-        )
+        base = os.path.join(home, "Library", "Application Support")
     else:  # linux and other unixes
-        base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
-            os.path.expanduser("~"), ".config"
-        )
+        base = _env_base("XDG_CONFIG_HOME", os.path.join(home, ".config"))
     return os.path.join(base, APP_DIR_NAME)
 
 
@@ -107,10 +117,18 @@ def save_config(cfg):
     data.update({k: v for k, v in cfg.items() if k in DEFAULTS})
     os.makedirs(config_dir(), exist_ok=True)
     tmp_path = config_path() + ".tmp"
-    with open(tmp_path, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, ensure_ascii=False, indent=2)
-        fh.write("\n")
-    os.replace(tmp_path, config_path())
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+        os.replace(tmp_path, config_path())
+    except OSError:
+        # Do not leave a partial config behind if writing/renaming fails.
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+        raise
 
 
 def delete_config():
