@@ -1,0 +1,3 @@
+# Dependencies needed by CI to produce PyInstaller release artifacts.
+-r requirements.txt
+pyinstaller>=6.3,<7

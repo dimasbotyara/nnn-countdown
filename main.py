@@ -3,22 +3,22 @@
 A customtkinter app that counts down (by the local system clock) to the
 beginning (Nov 1, 00:00) or the end (Dec 1, 00:00) of No Nut November.
 """
+import sys
 import tkinter.messagebox as messagebox
 import webbrowser
 from datetime import datetime
-from pathlib import Path
 
 import customtkinter as ctk
 
 import config as app_config
 import i18n
 import icon as app_icon
+import resources
 import theme
 import time_logic
 
 UNITS = ("months", "days", "hours", "minutes", "seconds")
 MODE_ORDER = ("start", "end")
-APP_DIR = Path(__file__).resolve().parent
 
 
 class NNNCountdownApp(ctk.CTk):
@@ -505,12 +505,22 @@ class NNNCountdownApp(ctk.CTk):
         self._register_refresh(refresh)
 
     def _open_readme(self):
-        name = "README.ru.md" if self.lang == "ru" else "README.md"
-        path = APP_DIR / name
+        # resources.readme_path() understands both a source checkout and a
+        # frozen PyInstaller bundle; no machine-specific path is involved.
+        path = resources.readme_path(self.lang)
+        if not path.is_file():
+            messagebox.showwarning(
+                self._t("readme_error_title"), self._t("readme_error_text")
+            )
+            return
         try:
-            webbrowser.open(path.as_uri())
+            opened = webbrowser.open(path.as_uri())
         except Exception:
-            pass
+            opened = False
+        if not opened:
+            messagebox.showwarning(
+                self._t("readme_error_title"), self._t("readme_error_text")
+            )
 
     def _close_app_delete_config(self):
         """About-window action: delete config and exit (with confirmation)."""
@@ -584,10 +594,14 @@ class NNNCountdownApp(ctk.CTk):
 
 
 def main():
+    # Used by CI to verify a freshly built executable without opening a window.
+    if "--check-resources" in sys.argv[1:]:
+        return resources.check_cli()
     theme.apply()
     app = NNNCountdownApp()
     app.mainloop()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

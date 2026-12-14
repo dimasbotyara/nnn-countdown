@@ -10,6 +10,16 @@ venv/
 # Build artifacts
 build/
 dist/
+release_assets/
+*.spec.bak
+
+# Local config must never be committed: the app uses the OS config directory
+/config.json
+config.json.tmp
+
+# Test caches
+.pytest_cache/
+.coverage
 
 # Editors / OS
 .idea/
